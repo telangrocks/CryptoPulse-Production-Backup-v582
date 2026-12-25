@@ -1,0 +1,75 @@
+{
+  "ok": {
+    "bindings": true,
+    "runtime": true,
+    "handlers": true
+  },
+  "number": 582,
+  "id": "9d40451c-6101-4588-ab75-d42d30eaf697",
+  "created": "2026-12-25T12:19:01.970455Z",
+  "etag": "1c7b5a11de46620a8127404736036ab32c8db1d998642c2b1fa9a8176cbc8ce6",
+  "tag": "readiness-f84c7d4",
+  "deployment": "f20b2cc0-fa14-40ac-8a88-851b90df2bf4",
+  "time": "2026-12-25T12:19:15.886906Z",
+  "versions": [
+    {
+      "version_id": "9d40451c-6101-4588-ab75-d42d30eaf697",
+      "percentage": 100
+    }
+  ],
+  "strategy": "percentage",
+  "sha": "17774c20428db8b2df8dab45bd4be3e97bf5b75e8dedf17bb36cb4c8067dadbb",
+  "length": 2464987,
+  "chars": 2464972,
+  "lines": 52451,
+  "checked": "2026-12-25T12:19:29.961Z",
+  "count": 28,
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 0.1,
+    "redact_query_string": false,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 0.1,
+      "persist": true,
+      "invocation_logs": true
+    },
+    "traces": {
+      "enabled": false,
+      "persist": true,
+      "head_sampling_rate": 0.1
+    }
+  },
+  "bindingsMatch": true,
+  "runtime": {
+    "migration_tag": "v3",
+    "compatibility_date": "2024-09-23",
+    "compatibility_flags": [
+      "nodejs_compat"
+    ],
+    "usage_model": "standard"
+  },
+  "regressions": {
+    "runner": "run_all_v577_tests.mjs",
+    "passed": 62,
+    "failed": 0,
+    "skipped": 0
+  },
+  "positive_trigger_parity": {
+    "ScalperV2": [
+      "BUY",
+      "SELL"
+    ],
+    "MeanReversion": [
+      "BUY",
+      "SELL"
+    ]
+  },
+  "health": {
+    "path": "/health",
+    "http": 200,
+    "status": "ok",
+    "environment": "production",
+    "timestamp": "2026-12-25T12:20:02.331Z"
+  }
+}

@@ -2,7 +2,19 @@
 
 Authoritative private repository preserving the exact deployed Cloudflare Worker backend bundle for **CryptoPulse** (`crypto-pulse-backend`).
 
-## Baseline: Cloudflare Version 581
+## Production release v582
+
+Worker `crypto-pulse-backend` received 100% of traffic at 2026-12-25T12:19:15.886906Z.
+
+- Version `9d40451c-6101-4588-ab75-d42d30eaf697`
+- Deployment `f20b2cc0-fa14-40ac-8a88-851b90df2bf4`
+- Git refs `production/v582` and `cloudflare-v582`
+- Approved implementation `f84c7d404d3ea77cfa35f18e4d096b1ce75d2f23`
+- Bundle size 2,464,987 bytes
+- SHA-256 `17774c20428db8b2df8dab45bd4be3e97bf5b75e8dedf17bb36cb4c8067dadbb`
+- [Deployment verification](metadata/deployment-v582.json) and [bundle integrity](metadata/integrity.json)
+
+## Rollback reference v581
 
 | Field | Value |
 | --- | --- |
@@ -21,7 +33,7 @@ Authoritative private repository preserving the exact deployed Cloudflare Worker
 
 ## Branch & Tag Structure
 
-- **`production/v581`** — Immutable production baseline branch matching live Cloudflare version 581. Do not commit edits directly to this branch.
+- **`production/v581`** — Immutable production baseline branch matching Cloudflare version 581. Do not commit edits directly to this branch.
 - **`cloudflare-v581`** — Annotated Git tag pointing to the exact baseline commit for version 581.
 - **`audit/v581-readiness`** — Working branch created from `production/v581` for production readiness investigations and approved changes.
 
@@ -44,7 +56,7 @@ cd backend && sha256sum -c index.js.sha256
 Windows PowerShell:
 ```powershell
 (Get-FileHash -Algorithm SHA256 backend/index.js).Hash.ToLower()
-# Expected: b410b314a8034a8cbe8a345bc7abcd82bc5c73c41332b8d55c9f2859098e3327
+# Expected: 17774c20428db8b2df8dab45bd4be3e97bf5b75e8dedf17bb36cb4c8067dadbb
 ```
 
 ## Security Notice

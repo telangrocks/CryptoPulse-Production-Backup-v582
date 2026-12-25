@@ -1,0 +1,31 @@
+{
+  "account_id": "0ea8292ec77cc8fabb1bdc1b73127a19",
+  "script_name": "crypto-pulse-backend",
+  "version_number": 581,
+  "version_id": "6ef2ca0b-e3ca-4924-a8d6-33218b2f937b",
+  "version_created_on": "2026-12-25T07:10:02.755255Z",
+  "version_tag_annotation": "v577-ui-analysis",
+  "deployment_id": "cf91afe6-d504-4fab-ba66-51ff572ca7d8",
+  "deployment_created_on": "2026-12-25T07:11:36.578316Z",
+  "traffic_strategy": "percentage",
+  "traffic_percentage": 100,
+  "source_endpoint": "GET /accounts/0ea8292ec77cc8fabb1bdc1b73127a19/workers/scripts/crypto-pulse-backend/content/v2",
+  "retrieved_at_utc": "2026-12-25T10:20:28Z",
+  "bundle": {
+    "path": "backend/index.js",
+    "multipart_name": "index.js",
+    "content_type": "application/javascript+module",
+    "char_length": 2453048,
+    "byte_length": 2453063,
+    "line_count": 52309,
+    "sha256": "b410b314a8034a8cbe8a345bc7abcd82bc5c73c41332b8d55c9f2859098e3327",
+    "cloudflare_script_etag": "bc7802fdcb96e610dd12f10af72b7ab791ff9b8496b510618879b672d032562f"
+  },
+  "baseline_branch": "production/v581",
+  "working_branch": "audit/v581-readiness",
+  "baseline_tag": "cloudflare-v581",
+  "secrets_check": {
+    "hardcoded_secrets_found": false,
+    "notes": "2 regex matches for PEM headers are string literals in FCM_PRIVATE_KEY normalization/parsing logic (lines 17974 and 17984). No secret values exist in the bundle or metadata."
+  }
+}
