@@ -1,0 +1,5 @@
+# Preserve exact raw bytes of the deployed Worker bundle across all OSes
+backend/index.js binary
+backend/index.js.sha256 text eol=lf
+metadata/*.json text eol=lf
+README.md text eol=lf

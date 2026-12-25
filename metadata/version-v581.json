@@ -1,0 +1,209 @@
+{
+  "id": "6ef2ca0b-e3ca-4924-a8d6-33218b2f937b",
+  "number": 581,
+  "metadata": {
+    "created_on": "2026-12-25T07:10:02.755255Z",
+    "source": "api",
+    "author_id": "a4e740fbf36a12d616b6a871c1df1f65",
+    "author_email": "telangrocks@gmail.com",
+    "has_preview": false
+  },
+  "annotations": {
+    "workers/message": "v577 Android analysis snapshots: publish per-symbol strategy and gate results for ticker-matched UI; retain v580 lifecycle and gates.",
+    "workers/tag": "v577-ui-analysis",
+    "workers/triggered_by": "version_upload"
+  },
+  "resources": {
+    "script": {
+      "etag": "bc7802fdcb96e610dd12f10af72b7ab791ff9b8496b510618879b672d032562f",
+      "handlers": [
+        "get",
+        "post",
+        "put",
+        "delete",
+        "options",
+        "patch",
+        "query",
+        "all",
+        "on",
+        "use",
+        "router",
+        "getPath",
+        "_basePath",
+        "routes",
+        "errorHandler",
+        "onError",
+        "notFound",
+        "fetch",
+        "request",
+        "fire",
+        "scheduled",
+        "queue",
+        "route",
+        "basePath",
+        "mount"
+      ],
+      "named_handlers": [
+        {
+          "name": "PublicMarketDataCoordinator",
+          "handlers": [
+            "class"
+          ]
+        },
+        {
+          "name": "RiskAccountCoordinator",
+          "handlers": [
+            "class"
+          ]
+        },
+        {
+          "name": "TradingBot",
+          "handlers": [
+            "class"
+          ]
+        }
+      ],
+      "last_deployed_from": "api"
+    },
+    "script_runtime": {
+      "migration_tag": "v3",
+      "compatibility_date": "2024-09-23",
+      "compatibility_flags": [
+        "nodejs_compat"
+      ],
+      "usage_model": "standard"
+    },
+    "bindings": [
+      {
+        "name": "ADAPTIVE_LINEAR_RISK_SETTINGS",
+        "text": "{\"approvalReference\":\"owner-validation-v1\",\"ownershipModel\":\"verified-generation-v1\",\"data\":{\"product\":\"linear\",\"fallbackRoundTripFeeRate\":0.0024,\"slippageRate\":0.0015,\"configuredMaxRisk\":null,\"cacheMs\":15000,\"maxMarkets\":128},\"calculation\":{\"maxQuoteAgeMs\":15000,\"decision\":{\"version\":\"linear-adaptive-v1\",\"pivotRadius\":2,\"noiseHorizonBars\":3,\"noiseQuantile\":0.8}},\"monitor\":{\"pageSize\":10,\"maxPagesPerRun\":2,\"concurrency\":2},\"maxSnapshotAgeMs\":30000}",
+        "type": "plain_text"
+      },
+      {
+        "name": "ADMIN_API_KEY",
+        "type": "secret_text"
+      },
+      {
+        "name": "ADMIN_PASSWORD_HASH",
+        "type": "secret_text"
+      },
+      {
+        "name": "AI",
+        "project": "<catalog>",
+        "type": "ai"
+      },
+      {
+        "name": "ALLOWED_ORIGINS",
+        "type": "secret_text"
+      },
+      {
+        "database_id": "15f49e2f-08bf-4dc5-8ec5-0860429fc0c4",
+        "id": "15f49e2f-08bf-4dc5-8ec5-0860429fc0c4",
+        "name": "DB",
+        "type": "d1"
+      },
+      {
+        "name": "ENCRYPTION_KEY",
+        "type": "secret_text"
+      },
+      {
+        "name": "ENVIRONMENT",
+        "text": "production",
+        "type": "plain_text"
+      },
+      {
+        "name": "FCM_CLIENT_EMAIL",
+        "type": "secret_text"
+      },
+      {
+        "name": "FCM_PRIVATE_KEY",
+        "type": "secret_text"
+      },
+      {
+        "name": "FCM_PROJECT_ID",
+        "type": "secret_text"
+      },
+      {
+        "name": "GRAFANA_API_TOKEN",
+        "type": "secret_text"
+      },
+      {
+        "name": "GRAFANA_INSTANCE_ID",
+        "type": "secret_text"
+      },
+      {
+        "name": "GRAFANA_OTLP_ENDPOINT",
+        "type": "secret_text"
+      },
+      {
+        "name": "GRAFANA_OTLP_PROTOCOL",
+        "text": "http/protobuf",
+        "type": "plain_text"
+      },
+      {
+        "name": "INTERNAL_INGEST_SECRET",
+        "type": "secret_text"
+      },
+      {
+        "name": "JWT_SECRET",
+        "type": "secret_text"
+      },
+      {
+        "name": "OPENROUTER_API_KEY",
+        "type": "secret_text"
+      },
+      {
+        "class_name": "PublicMarketDataCoordinator",
+        "name": "PUBLIC_MARKET_COORDINATOR",
+        "namespace_id": "3037764e65314e4ab7ee0a9ca29be407",
+        "type": "durable_object_namespace"
+      },
+      {
+        "name": "RESEND_API_KEY",
+        "type": "secret_text"
+      },
+      {
+        "class_name": "RiskAccountCoordinator",
+        "name": "RISK_ACCOUNT_COORDINATOR",
+        "namespace_id": "71f12acde374480f9edb87fc8ef89f75",
+        "type": "durable_object_namespace"
+      },
+      {
+        "name": "SIGNAL_MANAGER_MODE",
+        "text": "SHADOW",
+        "type": "plain_text"
+      },
+      {
+        "name": "TELEMETRY_DEPLOYMENT_ENVIRONMENT",
+        "text": "production",
+        "type": "plain_text"
+      },
+      {
+        "name": "TELEMETRY_FALLBACK_ON_ERROR",
+        "text": "false",
+        "type": "plain_text"
+      },
+      {
+        "name": "TELEMETRY_QUEUE",
+        "queue_name": "cryptopulse-telemetry-production",
+        "type": "queue"
+      },
+      {
+        "name": "TELEMETRY_QUEUE_FALLBACK_ON_GRAFANA_ERROR",
+        "text": "true",
+        "type": "plain_text"
+      },
+      {
+        "name": "TELEMETRY_SINK_MODE",
+        "text": "grafana",
+        "type": "plain_text"
+      },
+      {
+        "class_name": "TradingBot",
+        "name": "TRADING_BOTS",
+        "namespace_id": "2c2a5973f4bc4395900070f3ddaede2e",
+        "type": "durable_object_namespace"
+      }
+    ]
+  }
+}

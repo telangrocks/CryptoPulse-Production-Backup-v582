@@ -1,0 +1,17 @@
+{
+  "id": "cf91afe6-d504-4fab-ba66-51ff572ca7d8",
+  "source": "api",
+  "strategy": "percentage",
+  "author_email": "telangrocks@gmail.com",
+  "annotations": {
+    "workers/message": "Deploy v577 Technical Analysis per-symbol UI integration; v580 retained for rollback.",
+    "workers/triggered_by": "deployment"
+  },
+  "versions": [
+    {
+      "version_id": "6ef2ca0b-e3ca-4924-a8d6-33218b2f937b",
+      "percentage": 100
+    }
+  ],
+  "created_on": "2026-12-25T07:11:36.578316Z"
+}
