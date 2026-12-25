@@ -20700,6 +20700,21 @@ function v577BuildUiConfidenceScore(tf, side, score, factors) {
   };
 }
 __name(v577BuildUiConfidenceScore, "v577BuildUiConfidenceScore");
+function v577CapReadiness(rawScore, minConfidence) {
+  if (typeof rawScore !== "number" || !Number.isFinite(rawScore)) return null;
+  const maxAllowed = typeof minConfidence === "number" && Number.isFinite(minConfidence) && minConfidence > 1 ? Math.floor(minConfidence) - 1 : 0;
+  return v577Clamp(Math.round(rawScore), 0, maxAllowed);
+}
+__name(v577CapReadiness, "v577CapReadiness");
+function v577BuildReadinessDiagnostics(rawScore, minConfidence, hint) {
+  const readinessScore = v577CapReadiness(rawScore, minConfidence);
+  if (readinessScore === null) return null;
+  return {
+    readinessScore,
+    readinessHint: typeof hint === "string" && hint.trim() ? hint.trim() : null
+  };
+}
+__name(v577BuildReadinessDiagnostics, "v577BuildReadinessDiagnostics");
 
 var DEFAULT_SCALPER_CONFIG = {
   preferredTimeframes: ["15m"],
@@ -21420,17 +21435,29 @@ var ScalperV2Strategy = class {
       { name: `ATR% (14) [${targetTimeframe}]`, value: Number.isFinite(atr) && c.close > 0 ? `${(atr / c.close * 100).toFixed(2)}%` : "N/A", signal: Number.isFinite(atr) && c.close > 0 && atr / c.close * 100 >= rules.minAtrPct ? "BULLISH" : "NEUTRAL" }
     ];
     const reasoning = [];
+    const computeReadiness = /* @__PURE__ */ __name((hint) => {
+      if (![e9, e21, atr, adx, pdi, mdi, rvol].every(Number.isFinite) || atr <= 0 || c.close <= 0) return null;
+      const atrRatio = v577ScaleLin(c.close > 0 ? atr / c.close * 100 : 0, 0, Math.max(0.01, rules.minAtrPct));
+      const adxRatio = v577ScaleLin(adx, 0, Math.max(1, rules.minAdx));
+      const rvolRatio = v577ScaleLin(rvol, 0, Math.max(0.1, rules.minRvol));
+      const distEma9Atr = Math.abs(c.close - e9) / atr;
+      const proxRatio = v577ScaleLin(Math.max(0, rules.maxExtFromEma9Atr * 2 - distEma9Atr), 0, Math.max(0.2, rules.maxExtFromEma9Atr * 2));
+      const alignBonus = e9 > e21 && pdi > mdi || e9 < e21 && mdi > pdi ? 100 : 25;
+      const raw = (0.2 * atrRatio + 0.25 * adxRatio + 0.25 * rvolRatio + 0.15 * proxRatio + 0.15 * alignBonus) * (Math.max(1, minConfidence - 1) / 100);
+      return v577BuildReadinessDiagnostics(raw, minConfidence, hint);
+    }, "computeReadiness");
     const fail = /* @__PURE__ */ __name((msg, score2 = 0, side2 = null) => {
       if (msg) reasoning.push(msg);
       const trendDir = Number.isFinite(e9) && Number.isFinite(e21) ? e9 > e21 ? "UP" : e9 < e21 ? "DOWN" : "SIDEWAYS" : "SIDEWAYS";
       const conditionResult2 = v577BuildUiConditionResult(targetTimeframe, T, trendDir, c.close > e9, side2 === "BUY" ? "BULLISH" : side2 === "SELL" ? "BEARISH" : "NEUTRAL", "NEUTRAL", Number.isFinite(atr) && atr > 0, Number.isFinite(rvol) && rvol >= rules.minRvol, false, reasoning);
       const confObj2 = v577BuildUiConfidenceScore(targetTimeframe, side2, score2);
+      const diagnostics = side2 === null ? computeReadiness(msg) : null;
       return {
         strategyId: this.manifest.id,
         timestamp: context2.timestamp,
         confidenceScore: score2,
         hasSignal: false,
-        metadata: { reasoning, signal: null, indicatorSnapshot, conditionResult: conditionResult2, confidenceScore: confObj2, strategyConfig: this.config, customIndicators, targetTimeframe, v577CooldownBars: rules.cooldownBars }
+        metadata: { reasoning, signal: null, indicatorSnapshot, conditionResult: conditionResult2, confidenceScore: confObj2, strategyConfig: this.config, customIndicators, targetTimeframe, v577CooldownBars: rules.cooldownBars, ...diagnostics ? { diagnostics } : {} }
       };
     }, "fail");
     if (![e9, e21, e9Prev, atr, adx, pdi, mdi, rvol].every(Number.isFinite) || atr <= 0 || c.close <= 0) {
@@ -21708,18 +21735,31 @@ var MomentumStrategy = class {
       { name: "Execution Tier", value: "SHADOW_ONLY", signal: "NEUTRAL" }
     ];
     const reasoning = [];
+    const computeReadiness = /* @__PURE__ */ __name((hint) => {
+      if (![e50, e200, atr, rsi, hNow, hPrev, rvol].every(Number.isFinite) || atr <= 0 || c.close <= 0) return null;
+      const rvolRatio = v577ScaleLin(rvol, 0, Math.max(0.1, rules.minRvol));
+      const trendRatio = v577ScaleLin(Math.abs(e50 - e200) / atr, 0, 3);
+      const bullAlign = e50 > e200 && c.close > e50;
+      const bearAlign = e50 < e200 && c.close < e50;
+      const alignScore = bullAlign || bearAlign ? 100 : 25;
+      const rsiScore = bullAlign ? v577ScaleLin(rsi, rules.buyRsiMin - 10, rules.buyRsiMin + 10) : bearAlign ? v577ScaleLin(100 - rsi, 100 - rules.sellRsiMax - 10, 100 - rules.sellRsiMax + 10) : 30;
+      const inflectNear = hNow > 0 && hPrev <= 0 || hNow < 0 && hPrev >= 0 ? 100 : Math.abs(hNow) < Math.abs(hPrev) ? 65 : 20;
+      const raw = (0.25 * rvolRatio + 0.2 * trendRatio + 0.2 * alignScore + 0.15 * rsiScore + 0.2 * inflectNear) * (Math.max(1, minConfidence - 1) / 100);
+      return v577BuildReadinessDiagnostics(raw, minConfidence, hint);
+    }, "computeReadiness");
     const fail = /* @__PURE__ */ __name((msg, score2 = 0, side2 = null) => {
       if (msg) reasoning.push(msg);
       const trendDir = Number.isFinite(e50) && Number.isFinite(e200) ? e50 > e200 ? "UP" : e50 < e200 ? "DOWN" : "SIDEWAYS" : "SIDEWAYS";
       const momDir = Number.isFinite(hNow) ? hNow > 0 ? "BULLISH" : hNow < 0 ? "BEARISH" : "NEUTRAL" : "NEUTRAL";
       const conditionResult2 = v577BuildUiConditionResult(targetTimeframe, T, trendDir, c.close > e50, momDir, "NEUTRAL", Number.isFinite(atr) && atr > 0, Number.isFinite(rvol) && rvol >= rules.minRvol, false, reasoning);
       const confObj2 = v577BuildUiConfidenceScore(targetTimeframe, side2, score2);
+      const diagnostics = side2 === null ? computeReadiness(msg) : null;
       return {
         strategyId: this.manifest.id,
         timestamp: context2.timestamp,
         confidenceScore: score2,
         hasSignal: false,
-        metadata: { reasoning, signal: null, indicatorSnapshot, conditionResult: conditionResult2, confidenceScore: confObj2, strategyConfig: this.config, customIndicators, targetTimeframe, v577CooldownBars: rules.cooldownBars, executionTier: "ACTIVE" }
+        metadata: { reasoning, signal: null, indicatorSnapshot, conditionResult: conditionResult2, confidenceScore: confObj2, strategyConfig: this.config, customIndicators, targetTimeframe, v577CooldownBars: rules.cooldownBars, executionTier: "ACTIVE", ...diagnostics ? { diagnostics } : {} }
       };
     }, "fail");
     if (![e50, e200, atr, rsi, hNow, hPrev, rvol].every(Number.isFinite) || atr <= 0 || c.close <= 0) {
@@ -22014,16 +22054,29 @@ var BreakoutStrategy = class {
       if (pk.high > u && ck.close < u && ck.close < ck.open && 1 - cloc >= rules.minCloseLoc) return { side: "SELL", closeLoc: cloc, rvol: rv };
       return null;
     }, "evalBarReentry");
+    const computeReadiness = /* @__PURE__ */ __name((hint) => {
+      if (![upPrev, loPrev, atr, rvol].every(Number.isFinite) || atr <= 0 || upPrev <= loPrev) return null;
+      const rvolRatio = v577ScaleLin(rvol, 0, Math.max(0.1, rules.minRvol));
+      const distUpper = Math.abs(p.high - upPrev) / atr;
+      const distLower = Math.abs(loPrev - p.low) / atr;
+      const sweepProx = v577ScaleLin(Math.max(0, 3 - Math.min(distUpper, distLower)), 0, 3);
+      const rng = c.high - c.low;
+      const closeLoc = rng > 0 ? Math.max((c.close - c.low) / rng, 1 - (c.close - c.low) / rng) : 0;
+      const closeRatio = v577ScaleLin(closeLoc, 0.3, Math.max(0.35, rules.minCloseLoc));
+      const raw = (0.35 * rvolRatio + 0.4 * sweepProx + 0.25 * closeRatio) * (Math.max(1, minConfidence - 1) / 100);
+      return v577BuildReadinessDiagnostics(raw, minConfidence, hint);
+    }, "computeReadiness");
     const fail = /* @__PURE__ */ __name((msg, score2 = 0, side2 = null) => {
       if (msg) reasoning.push(msg);
       const conditionResult2 = v577BuildUiConditionResult(targetTimeframe, T, "SIDEWAYS", false, side2 === "BUY" ? "BULLISH" : side2 === "SELL" ? "BEARISH" : "NEUTRAL", "NEUTRAL", Number.isFinite(atr) && atr > 0, Number.isFinite(rvol) && rvol >= rules.minRvol, false, reasoning);
       const confObj2 = v577BuildUiConfidenceScore(targetTimeframe, side2, score2);
+      const diagnostics = side2 === null ? computeReadiness(msg) : null;
       return {
         strategyId: this.manifest.id,
         timestamp: context2.timestamp,
         confidenceScore: score2,
         hasSignal: false,
-        metadata: { reasoning, signal: null, indicatorSnapshot, conditionResult: conditionResult2, confidenceScore: confObj2, strategyConfig: this.config, customIndicators, targetTimeframe, v577CooldownBars: rules.cooldownBars, executionTier: "ACTIVE", hypothesis: rules.hypothesis }
+        metadata: { reasoning, signal: null, indicatorSnapshot, conditionResult: conditionResult2, confidenceScore: confObj2, strategyConfig: this.config, customIndicators, targetTimeframe, v577CooldownBars: rules.cooldownBars, executionTier: "ACTIVE", hypothesis: rules.hypothesis, ...diagnostics ? { diagnostics } : {} }
       };
     }, "fail");
     const currentHit = evalBarReentry(idx);
@@ -22277,11 +22330,23 @@ var MeanReversionStrategy = class {
       { name: `EMA Spread [${targetTimeframe}]`, value: Number.isFinite(emaSpreadPct) ? `${emaSpreadPct.toFixed(2)}%` : "N/A", signal: emaSpreadPct <= rules.maxEmaSpreadPct ? "BULLISH" : "BEARISH" }
     ];
     const reasoning = [];
+    const computeReadiness = /* @__PURE__ */ __name((hint) => {
+      if (![mid, midPrev, zNow, zPrev, rNow, rPrev, adx, e20, e50, atr, atrPrev, rvol].every(Number.isFinite) || atr <= 0 || atrPrev <= 0 || e50 <= 0) return null;
+      const adxMargin = v577ScaleLin(Math.max(0, rules.maxAdx + 15 - adx), 0, Math.max(1, rules.maxAdx + 15));
+      const spreadMargin = v577ScaleLin(Math.max(0, rules.maxEmaSpreadPct * 1.5 - emaSpreadPct), 0, Math.max(0.1, rules.maxEmaSpreadPct * 1.5));
+      const atrStab = !requireStab || atr <= rules.maxAtrExpFactor * atrPrev ? 100 : v577ScaleLin(Math.max(0, rules.maxAtrExpFactor * 2 - atr / atrPrev), 0, Math.max(0.1, rules.maxAtrExpFactor));
+      const zProx = v577ScaleLin(Math.abs(zPrev), 0, Math.max(0.1, rules.minAbsZ));
+      const rsiProx = Math.max(v577ScaleLin(Math.max(0, 50 - rPrev), 0, Math.max(1, 50 - rules.rsiOversold)), v577ScaleLin(Math.max(0, rPrev - 50), 0, Math.max(1, rules.rsiOverbought - 50)));
+      const towardMean = Math.abs(c.close - mid) < Math.abs(p.close - midPrev) ? 100 : 15;
+      const raw = (0.15 * adxMargin + 0.1 * spreadMargin + 0.15 * atrStab + 0.25 * zProx + 0.2 * rsiProx + 0.15 * towardMean) * (Math.max(1, minConfidence - 1) / 100);
+      return v577BuildReadinessDiagnostics(raw, minConfidence, hint);
+    }, "computeReadiness");
     const fail = /* @__PURE__ */ __name((msg, score2 = 0, side2 = null) => {
       if (msg) reasoning.push(msg);
       const conditionResult2 = v577BuildUiConditionResult(targetTimeframe, T, "SIDEWAYS", c.close > mid, side2 === "BUY" ? "BULLISH" : side2 === "SELL" ? "BEARISH" : "NEUTRAL", rNow <= rules.rsiOversold ? "OVERSOLD" : rNow >= rules.rsiOverbought ? "OVERBOUGHT" : "NEUTRAL", Number.isFinite(atr) && Number.isFinite(atrPrev) && atr <= rules.maxAtrExpFactor * atrPrev, Number.isFinite(rvol) && rvol >= 1, false, reasoning);
       const confObj2 = v577BuildUiConfidenceScore(targetTimeframe, side2, score2);
-      return this.createNoSignalResult(context2, reasoning, targetTimeframe, indicatorSnapshot, conditionResult2, confObj2, customIndicators, score2);
+      const diagnostics = side2 === null ? computeReadiness(msg) : null;
+      return this.createNoSignalResult(context2, reasoning, targetTimeframe, indicatorSnapshot, conditionResult2, confObj2, customIndicators, score2, diagnostics);
     }, "fail");
     if (![mid, midPrev, zNow, zPrev, rNow, rPrev, adx, e20, e50, atr, atrPrev, rvol].every(Number.isFinite) || atr <= 0 || atrPrev <= 0 || e50 <= 0) {
       return fail("Incomplete or non-finite MeanReversion indicators");
@@ -22357,7 +22422,7 @@ var MeanReversionStrategy = class {
       }
     };
   }
-  createNoSignalResult(context2, reasoning, targetTimeframe, indicatorSnapshot, conditionResult, confidenceScore, customIndicators, resolvedScore = 0) {
+  createNoSignalResult(context2, reasoning, targetTimeframe, indicatorSnapshot, conditionResult, confidenceScore, customIndicators, resolvedScore = 0, diagnostics = null) {
     const safeTimestamp = context2 && typeof context2.timestamp === "number" && Number.isFinite(context2.timestamp) ? context2.timestamp : 0;
     return {
       strategyId: this.manifest.id,
@@ -22372,7 +22437,8 @@ var MeanReversionStrategy = class {
         conditionResult: conditionResult || { timestamp: safeTimestamp, overallPass: false, totalConditions: 0, passedConditions: 0, conditions: [] },
         confidenceScore: confidenceScore || null,
         strategyConfig: this.config,
-        customIndicators: customIndicators || []
+        customIndicators: customIndicators || [],
+        ...diagnostics ? { diagnostics } : {}
       }
     };
   }
@@ -22567,11 +22633,22 @@ var VWAPStrategy = class {
       { name: "RVOL (20)", value: Number.isFinite(rvol) ? `${rvol.toFixed(2)}x` : "N/A", signal: rvol >= rules.minVolumeMultiplier ? "BULLISH" : "NEUTRAL" }
     ];
     const reasoning = [];
+    const computeReadiness = /* @__PURE__ */ __name((hint) => {
+      if (![vNow, vPrev, atr, rvol, devPct, devAtr, dispPct].every(Number.isFinite) || vNow <= 0 || vPrev <= 0 || atr <= 0) return null;
+      const warmupRatio = v577ScaleLin(barsInSession, 0, Math.max(1, rules.minSessionBars));
+      const devOk = Math.abs(devPct) <= rules.maxDeviationThresholdPercent && Math.abs(devAtr) <= rules.maxDevAtr ? 100 : v577ScaleLin(Math.max(0, rules.maxDevAtr * 2.5 - Math.abs(devAtr)), 0, Math.max(0.1, rules.maxDevAtr * 2.5));
+      const dispRatio = v577ScaleLin(dispPct, 0, Math.max(0.01, rules.minSidewaysDisplacementPercent));
+      const rvolRatio = v577ScaleLin(rvol, 0, Math.max(0.1, rules.minVolumeMultiplier));
+      const crossProx = v577ScaleLin(Math.max(0, 2 - Math.abs(devAtr)), 0, 2);
+      const raw = (0.15 * warmupRatio + 0.25 * devOk + 0.15 * dispRatio + 0.25 * rvolRatio + 0.2 * crossProx) * (Math.max(1, minConfidence - 1) / 100);
+      return v577BuildReadinessDiagnostics(raw, minConfidence, hint);
+    }, "computeReadiness");
     const fail = /* @__PURE__ */ __name((msg, score2 = 0, side2 = null) => {
       if (msg) reasoning.push(msg);
       const conditionResult2 = v577BuildUiConditionResult(targetTimeframe, T, c.close > vNow ? "UP" : c.close < vNow ? "DOWN" : "SIDEWAYS", c.close > vNow, side2 === "BUY" ? "BULLISH" : side2 === "SELL" ? "BEARISH" : "NEUTRAL", "NEUTRAL", Number.isFinite(atr) && atr > 0, Number.isFinite(rvol) && rvol >= rules.minVolumeMultiplier, false, reasoning);
       const confObj2 = v577BuildUiConfidenceScore(targetTimeframe, side2, score2);
-      return this.createNoSignalResult(context2, reasoning, targetTimeframe, indicatorSnapshot, conditionResult2, confObj2, customIndicators, score2);
+      const diagnostics = side2 === null ? computeReadiness(msg) : null;
+      return this.createNoSignalResult(context2, reasoning, targetTimeframe, indicatorSnapshot, conditionResult2, confObj2, customIndicators, score2, diagnostics);
     }, "fail");
     if (barsInSession < rules.minSessionBars) {
       return fail(`UTC daily VWAP warmup in progress (${barsInSession}/${rules.minSessionBars} session bars)`);
@@ -22647,7 +22724,7 @@ var VWAPStrategy = class {
       }
     };
   }
-  createNoSignalResult(context2, reasoning, targetTimeframe, indicatorSnapshot, conditionResult, confidenceScore, customIndicators, resolvedScore = 0) {
+  createNoSignalResult(context2, reasoning, targetTimeframe, indicatorSnapshot, conditionResult, confidenceScore, customIndicators, resolvedScore = 0, diagnostics = null) {
     const safeTimestamp = context2 && typeof context2.timestamp === "number" && Number.isFinite(context2.timestamp) && context2.timestamp >= 0 ? context2.timestamp : 0;
     return {
       strategyId: this.manifest.id,
@@ -22662,7 +22739,8 @@ var VWAPStrategy = class {
         conditionResult: conditionResult || { timestamp: safeTimestamp, overallPass: false, totalConditions: 0, passedConditions: 0, conditions: [] },
         confidenceScore: confidenceScore || null,
         strategyConfig: this.config,
-        customIndicators: customIndicators || []
+        customIndicators: customIndicators || [],
+        ...diagnostics ? { diagnostics } : {}
       }
     };
   }
@@ -24726,14 +24804,20 @@ var AnalysisSnapshotMapper = class {
         } else {
           const resolveRankScore = /* @__PURE__ */ __name((r) => {
             if (isMeanReversion) {
-              return typeof r.confidenceScore === "number" && Number.isFinite(r.confidenceScore) ? r.confidenceScore : 0;
+              const baseMr = typeof r.confidenceScore === "number" && Number.isFinite(r.confidenceScore) ? r.confidenceScore : 0;
+              if (baseMr > 0) return baseMr;
+              const rMr = r.metadata?.diagnostics?.readinessScore;
+              return typeof rMr === "number" && Number.isFinite(rMr) ? rMr : 0;
             }
             const tf = r.metadata?.targetTimeframe;
             const tfConf = typeof tf === "string" ? r.metadata?.confidenceScore?.timeframes?.[tf] : void 0;
             const l = typeof tfConf?.longScore === "number" && Number.isFinite(tfConf.longScore) ? tfConf.longScore : -1;
             const s = typeof tfConf?.shortScore === "number" && Number.isFinite(tfConf.shortScore) ? tfConf.shortScore : -1;
             const base = typeof r.confidenceScore === "number" && Number.isFinite(r.confidenceScore) ? r.confidenceScore : 0;
-            return Math.max(l, s, base);
+            const maxConf = Math.max(l, s, base);
+            if (maxConf > 0) return maxConf;
+            const rScore = r.metadata?.diagnostics?.readinessScore;
+            return typeof rScore === "number" && Number.isFinite(rScore) ? rScore : 0;
           }, "resolveRankScore");
           result = matchingResults.reduce(
             (best, cur) => resolveRankScore(cur) > resolveRankScore(best) ? cur : best
@@ -24861,9 +24945,14 @@ var AnalysisSnapshotMapper = class {
         confidenceScore = null;
         qualificationStatus = "PENDING";
       }
+      const resolvedConfScore = typeof confidenceScore === "number" && !isNaN(confidenceScore) ? confidenceScore : null;
+      const diag = result.metadata?.diagnostics;
+      const rawReadiness = !hasSignal && (resolvedConfScore === null || resolvedConfScore === 0) && typeof diag?.readinessScore === "number" && Number.isFinite(diag.readinessScore) ? v577CapReadiness(diag.readinessScore, requiredScore) : null;
+      const scoreKind = hasSignal || (resolvedConfScore !== null && resolvedConfScore > 0) ? "CONFIDENCE" : rawReadiness !== null ? "READINESS" : "NONE";
+      const readinessHint = scoreKind === "READINESS" && typeof diag?.readinessHint === "string" && diag.readinessHint.trim() ? diag.readinessHint.trim() : scoreKind === "READINESS" && Array.isArray(result.metadata?.reasoning) && result.metadata.reasoning.length > 0 ? result.metadata.reasoning[result.metadata.reasoning.length - 1] : null;
       return {
         strategyId,
-        confidenceScore: typeof confidenceScore === "number" && !isNaN(confidenceScore) ? confidenceScore : null,
+        confidenceScore: resolvedConfScore,
         requiredScore,
         hasSignal,
         signalType,
@@ -24871,7 +24960,10 @@ var AnalysisSnapshotMapper = class {
         qualificationStatus,
         timestamp: result.timestamp || timestamp,
         reasoning: result.metadata?.reasoning,
-        suppressionReason
+        suppressionReason,
+        readinessScore: rawReadiness,
+        scoreKind,
+        readinessHint
       };
     });
   }
@@ -33445,6 +33537,7 @@ var TradingBot = class _TradingBot {
       }
       await txn.delete("newAnalysis");
       await txn.delete("analysisSnapshotsBySymbol");
+      await txn.delete("preTaSkipsBySymbol");
       await txn.delete("activeSessionAuthorization");
       await this.purgeAllExecutionAuthorizations(txn);
     }, "runRevokeTxn");
@@ -34114,6 +34207,7 @@ var TradingBot = class _TradingBot {
                       await txn.put("userId", userId);
                       await txn.delete("newAnalysis");
       await txn.delete("analysisSnapshotsBySymbol");
+      await txn.delete("preTaSkipsBySymbol");
                       if (frozenStrategyConfig) {
                         await txn.put("strategyConfig", frozenStrategyConfig);
                       } else {
@@ -34250,6 +34344,7 @@ var TradingBot = class _TradingBot {
                       }
                       await txn.delete("newAnalysis");
       await txn.delete("analysisSnapshotsBySymbol");
+      await txn.delete("preTaSkipsBySymbol");
                       await txn.delete("activeSessionAuthorization");
                       await this.purgeAllExecutionAuthorizations(txn);
                       await txn.put("logs", nextLogs);
@@ -34313,6 +34408,7 @@ var TradingBot = class _TradingBot {
                         }
                         await txn.delete("newAnalysis");
       await txn.delete("analysisSnapshotsBySymbol");
+      await txn.delete("preTaSkipsBySymbol");
                       }
                     }, "runReloadTxn");
                     if (typeof this.state.storage.transaction === "function") {
@@ -34364,6 +34460,7 @@ var TradingBot = class _TradingBot {
                       }
                       await txn.delete("newAnalysis");
       await txn.delete("analysisSnapshotsBySymbol");
+      await txn.delete("preTaSkipsBySymbol");
                       await txn.delete("activeSessionAuthorization");
                       await txn.delete("approvedCandidateRecord");
                       await txn.delete("discoveryApprovalRecord");
@@ -34462,6 +34559,8 @@ var TradingBot = class _TradingBot {
                   const newAnalysis = await this.state.storage.get("newAnalysis");
                   const analysisSnapshotsBySymbol = await this.state.storage.get("analysisSnapshotsBySymbol") || {};
                   const analysisSnapshots = Object.values(analysisSnapshotsBySymbol);
+                  const preTaSkipsBySymbol = await this.state.storage.get("preTaSkipsBySymbol") || {};
+                  const preTaSkips = Object.values(preTaSkipsBySymbol);
                   if (newAnalysis) {
                     const engineStatus2 = {
                       ...newAnalysis.engineStatus || {},
@@ -34472,6 +34571,7 @@ var TradingBot = class _TradingBot {
                     return new Response(JSON.stringify({
                       ...newAnalysis,
                       analysisSnapshots,
+                      preTaSkips,
                       safeMode,
                       isActive,
                       committedStrategy,
@@ -34517,6 +34617,7 @@ var TradingBot = class _TradingBot {
                   };
                   return new Response(JSON.stringify({
                     ...snapshotDto,
+                    preTaSkips,
                     safeMode,
                     isActive,
                     committedStrategy,
@@ -40773,10 +40874,29 @@ var TradingBot = class _TradingBot {
                               }
                               const primarySymbol = symbolsForCycle[0];
                               let primarySnapshotMapped = false;
+                              const recordPreTaSkip = /* @__PURE__ */ __name(async (sym, gate, detail) => {
+                                try {
+                                  const skips = await this.state.storage.get("preTaSkipsBySymbol") || {};
+                                  skips[this.normalizeSymbol(sym)] = {
+                                    symbol: sym,
+                                    gate,
+                                    detail: typeof detail === "string" && detail.trim() ? detail.trim() : gate,
+                                    timestamp: Date.now()
+                                  };
+                                  const monitored = new Set((this.runtimeState.monitoredSymbols || []).map((s) => this.normalizeSymbol(s)));
+                                  for (const k of Object.keys(skips)) {
+                                    if (monitored.size > 0 && !monitored.has(k)) delete skips[k];
+                                  }
+                                  await this.state.storage.put("preTaSkipsBySymbol", skips);
+                                } catch (skipErr) {
+                                  console.warn("[TradingBot] Failed to persist preTaSkip (non-blocking):", skipErr?.message || skipErr);
+                                }
+                              }, "recordPreTaSkip");
                               for (const currentSymbol of symbolsForCycle) {
                                 const normCurrent = normalizeCanonicalSymbol(currentSymbol);
                                 const isSymbolApproved = activeSessionAuth.approvedSymbols.some((s) => normalizeCanonicalSymbol(s) === normCurrent);
                                 if (!isSymbolApproved) {
+                                  await recordPreTaSkip(currentSymbol, "SYMBOL_NOT_APPROVED_IN_GENERATION", `Symbol ${currentSymbol} is not in active session approval generation ${activeSessionAuth.approvalGeneration}.`);
                                   emitStageSpan(
                                     {
                                       stage: 6,
@@ -40812,6 +40932,7 @@ var TradingBot = class _TradingBot {
                                   const configuredTradeBudget = typeof rawConfiguredBudget === "number" && Number.isFinite(rawConfiguredBudget) && rawConfiguredBudget > 0 ? rawConfiguredBudget : 0;
                                   if (configuredTradeBudget <= 0) {
                                     legacySuppressionInfo = { isLegacySuppressedByGate: true, suppressionGate: "INSUFFICIENT_BUDGET" };
+                                    await recordPreTaSkip(currentSymbol, "INSUFFICIENT_BUDGET", `Configured trade budget ($${configuredTradeBudget}) is non-positive.`);
                                     console.warn(`[BUDGET GATE: REJECTED] Symbol ${currentSymbol} rejected before TA: configured trade budget ($${configuredTradeBudget}) is non-positive.`);
                                     this.telemetrySink.emit({
                                       userId,
@@ -40885,6 +41006,7 @@ var TradingBot = class _TradingBot {
                                   }
                                   if (!tickSize || !Number.isFinite(tickSize) || tickSize <= 0) {
                                     legacySuppressionInfo = { isLegacySuppressedByGate: true, suppressionGate: "TICK_SIZE_UNAVAILABLE" };
+                                    await recordPreTaSkip(currentSymbol, "TICK_SIZE_UNAVAILABLE", `Authoritative Bybit tick size unavailable for ${currentSymbol}.`);
                                     console.warn(`[BUDGET GATE: REJECTED] Skipping TA for ${currentSymbol}: Authoritative Bybit tickSize unavailable.`);
                                     this.telemetrySink.emit({
                                       userId,
@@ -40906,6 +41028,7 @@ var TradingBot = class _TradingBot {
                                   const isLotMetadataValid = stepSize !== void 0 && Number.isFinite(stepSize) && stepSize > 0 && minOrderQty !== void 0 && minOrderQty !== null && Number.isFinite(minOrderQty) && minOrderQty > 0 && minNotional !== void 0 && Number.isFinite(minNotional) && minNotional > 0 && (maxOrderQty === void 0 || maxOrderQty === null || Number.isFinite(maxOrderQty) && maxOrderQty > 0) && (marketMaxQty === void 0 || marketMaxQty === null || Number.isFinite(marketMaxQty) && marketMaxQty > 0);
                                   if (!isLotMetadataValid) {
                                     legacySuppressionInfo = { isLegacySuppressedByGate: true, suppressionGate: "LOT_SIZE_METADATA_UNAVAILABLE" };
+                                    await recordPreTaSkip(currentSymbol, "LOT_SIZE_METADATA_UNAVAILABLE", `Invalid or missing exchange lot size metadata for ${currentSymbol}.`);
                                     console.warn(`[BUDGET GATE: REJECTED] Skipping TA for ${currentSymbol}: Invalid or missing lot size metadata.`);
                                     this.telemetrySink.emit({
                                       userId,
@@ -40945,6 +41068,7 @@ var TradingBot = class _TradingBot {
                                   const preTaPrice = isPreTaLimitSetup ? storedTargetEntryPrice : livePreTaPrice;
                                   if (!preTaPrice || !Number.isFinite(preTaPrice) || preTaPrice <= 0) {
                                     legacySuppressionInfo = { isLegacySuppressedByGate: true, suppressionGate: "TICKER_UNAVAILABLE" };
+                                    await recordPreTaSkip(currentSymbol, "TICKER_UNAVAILABLE", `Live ticker price unavailable for ${currentSymbol}.`);
                                     console.warn(`[BUDGET GATE: REJECTED] Skipping TA for ${currentSymbol}: Live ticker price unavailable.`);
                                     this.telemetrySink.emit({
                                       userId,
@@ -41017,6 +41141,7 @@ var TradingBot = class _TradingBot {
                                   };
                                   if (!preTaEligibility.isExecutable) {
                                     legacySuppressionInfo = { isLegacySuppressedByGate: true, suppressionGate: "BUDGET_INSUFFICIENT_AT_CURRENT_PRICE" };
+                                    await recordPreTaSkip(currentSymbol, "BUDGET_INSUFFICIENT_AT_CURRENT_PRICE", preTaEligibility.rejectionReason);
                                     console.warn(`[BUDGET GATE: REJECTED] Skipping TA for ${currentSymbol}: Budget ${configuredTradeBudget} ineligible at price ${preTaPrice} (${preTaEligibility.rejectionReason}).`);
                                     this.telemetrySink.emit({
                                       userId,
@@ -41077,6 +41202,7 @@ var TradingBot = class _TradingBot {
                                   const activeSymbolRejection = this.isSymbolRejectedForCandle(currentNormSymbol, symbolCandleTimestamp);
                                   if (activeSymbolRejection) {
                                     legacySuppressionInfo = { isLegacySuppressedByGate: true, suppressionGate: activeSymbolRejection.gate };
+                                    await recordPreTaSkip(currentSymbol, activeSymbolRejection.gate, `Symbol-wide rejection (${activeSymbolRejection.gate}) active for current closed candle.`);
                                     console.log(`[SAFETY_GATE: LEVEL_1] Skipping evaluation for ${currentSymbol}: Symbol-wide rejection (${activeSymbolRejection.gate}) active for closed candle ${symbolCandleTimestamp}.`);
                                     continue;
                                   }
@@ -42571,6 +42697,22 @@ var TradingBot = class _TradingBot {
                         if (monitored.size > 0 && !monitored.has(storedSymbol)) delete snapshotsBySymbol[storedSymbol];
                       }
                       await this.state.storage.put("analysisSnapshotsBySymbol", snapshotsBySymbol);
+                      const skips = await this.state.storage.get("preTaSkipsBySymbol");
+                      if (skips && typeof skips === "object") {
+                        const normDone = this.normalizeSymbol(currentSymbol);
+                        let skipsChanged = false;
+                        if (skips[normDone]) {
+                          delete skips[normDone];
+                          skipsChanged = true;
+                        }
+                        for (const sk of Object.keys(skips)) {
+                          if (monitored.size > 0 && !monitored.has(sk)) {
+                            delete skips[sk];
+                            skipsChanged = true;
+                          }
+                        }
+                        if (skipsChanged) await this.state.storage.put("preTaSkipsBySymbol", skips);
+                      }
                                     } catch (storageErr) {
                                       console.warn("[TradingBot] Failed to persist newAnalysis UI snapshot (non-blocking):", storageErr);
                                     }
